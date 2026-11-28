@@ -1066,6 +1066,20 @@ describe("revai", () => {
     expect(polls).toBe(2);
   });
 
+  it("clamps a word that ends past the recording", async () => {
+    server = await fakeServer((req, res) => {
+      if (req.url === "/speechtotext/v1/jobs" && req.method === "POST") {
+        return json(res, { id: "rev-3", status: "transcribed", language: "en" });
+      }
+      if (req.url === "/speechtotext/v1/jobs/rev-3/transcript") {
+        return json(res, { monologues: [{ speaker: 0, elements: [{ type: "text", value: "Hello", ts: 0.5, end_ts: 9.5 }] }] });
+      }
+      json(res, {}, 404);
+    });
+    const r = await transcribeRevAI(await audioInput(2), { apiKey: KEY, baseUrl: server.url }, { pollIntervalMs: 5 });
+    expect(r.segments).toEqual([{ startMs: 500, endMs: 2000, text: "Hello" }]);
+  });
+
   it("passes the model as options.transcriber", async () => {
     server = await fakeServer((req, res) => {
       if (req.url === "/speechtotext/v1/jobs" && req.method === "POST") {
