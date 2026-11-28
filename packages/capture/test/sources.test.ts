@@ -82,6 +82,22 @@ describe("Linux parsers", () => {
     expect(g).toEqual({ x: 10, y: -4, width: 800, height: 600, viewable: true });
     expect(parseWindowProps('_NET_WM_NAME(UTF8_STRING) = "say \\"hi\\""\nWM_CLASS(STRING) = "xterm", "XTerm"')).toEqual({ title: 'say "hi"', app: "XTerm" });
   });
+
+  it("falls back to WM_NAME when _NET_WM_NAME is set but empty", () => {
+    // A window that has set _NET_WM_NAME to "" still carries its title in the
+    // legacy WM_NAME. The fallback must not match inside _NET_WM_NAME itself.
+    expect(
+      parseWindowProps('_NET_WM_NAME(UTF8_STRING) = ""\nWM_NAME(STRING) = "Real Title"\nWM_CLASS(STRING) = "xterm", "XTerm"'),
+    ).toEqual({ title: "Real Title", app: "XTerm" });
+  });
+
+  it("unescapes a backslash in a title", () => {
+    // xprop writes the title C:\Users as "C:\\Users".
+    expect(parseWindowProps('_NET_WM_NAME(UTF8_STRING) = "C:\\\\Users"\nWM_CLASS(STRING) = "wine", "Wine"')).toEqual({
+      title: "C:\\Users",
+      app: "Wine",
+    });
+  });
 });
 
 describe("macOS parsers", () => {

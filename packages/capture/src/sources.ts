@@ -79,13 +79,19 @@ export function parseWindowGeometry(text: string): (Rect & { viewable: boolean }
 
 /** `xprop -id <id> _NET_WM_NAME WM_NAME WM_CLASS`: title and owning app. */
 export function parseWindowProps(text: string): { title: string; app: string } {
+  // xprop escapes a quote as `\"` and a backslash as `\\`. One left-to-right
+  // pass undoes both, so an unescaped backslash is never read as an escape.
+  const unquote = (s: string) => s.replace(/\\(["\\])/g, "$1");
   const quoted = (re: RegExp) => {
     const m = re.exec(text);
-    return m ? m[1].replace(/\\"/g, '"') : "";
+    return m ? unquote(m[1]) : "";
   };
-  const title = quoted(/_NET_WM_NAME\([^)]*\) = "((?:[^"\\]|\\.)*)"/) || quoted(/WM_NAME\([^)]*\) = "((?:[^"\\]|\\.)*)"/);
-  const cls = /WM_CLASS\([^)]*\) = "((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"/.exec(text);
-  return { title, app: cls ? cls[2] : "" };
+  // `WM_NAME` is anchored to the start of its line: unanchored it also matches
+  // inside `_NET_WM_NAME`, so an empty `_NET_WM_NAME` would shadow the legacy
+  // title instead of falling back to it.
+  const title = quoted(/^_NET_WM_NAME\([^)]*\) = "((?:[^"\\]|\\.)*)"/m) || quoted(/^WM_NAME\([^)]*\) = "((?:[^"\\]|\\.)*)"/m);
+  const cls = /^WM_CLASS\([^)]*\) = "((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"/m.exec(text);
+  return { title, app: cls ? unquote(cls[2]) : "" };
 }
 
 /** The X display's monitors, or the whole screen as one display. */
