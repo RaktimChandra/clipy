@@ -98,6 +98,8 @@ function thinEdges<T>(events: readonly T[], edges: number[], budget: number): nu
   const openKeys = new Map<unknown, number[]>();
   const openButtons = new Map<unknown, number[]>();
   let held = 0;
+  /** Chord presses kept outright, by key code, still waiting for their release. */
+  const chordDown = new Map<number, number>();
   for (const i of ordered) {
     const e = at(i);
     const code = e.key_code;
@@ -108,6 +110,13 @@ function thinEdges<T>(events: readonly T[], edges: number[], budget: number): nu
       held = e.kind === "key_down" ? held + 1 : 0;
     } else if (e.kind === "key_down" && held > 0 && typeof code === "number" && !isModifierKeycode(code)) {
       kept.push(i);
+      chordDown.set(code, (chordDown.get(code) ?? 0) + 1);
+    } else if (e.kind === "key_up" && typeof code === "number" && (chordDown.get(code) ?? 0) > 0) {
+      // A chord press is kept outright rather than as a unit, so its release
+      // has nothing to pair with. Keep it too: dropping it on its own would
+      // leave a key that goes down and never comes up.
+      kept.push(i);
+      chordDown.set(code, chordDown.get(code)! - 1);
     } else if (e.kind === "key_down" || e.kind === "down") {
       const open = e.kind === "key_down" ? openKeys : openButtons;
       const id = e.kind === "key_down" ? code : e.button;

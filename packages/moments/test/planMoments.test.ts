@@ -293,6 +293,25 @@ describe("long captures", () => {
     expect(boundInteractions(short)).toBe(short);
   });
 
+  it("keeps the release of a key pressed during a Control hold", () => {
+    // Control (59) held while "k" (40) is pressed and released: a Control
+    // chord. The press is kept outright, so the release must be kept with it
+    // rather than dropped on its own, or a key goes down and never comes up.
+    const events = [
+      { kind: "down", time_ms: 0, button: 1, x: 1, y: 1 },
+      { kind: "up", time_ms: 1, button: 1, x: 1, y: 1 },
+      { kind: "key_down", time_ms: 2, key_code: 59 },
+      { kind: "key_down", time_ms: 3, key_code: 40 },
+      { kind: "key_up", time_ms: 4, key_code: 40 },
+      { kind: "key_up", time_ms: 5, key_code: 59 },
+    ];
+    const bounded = boundInteractions(events, 5);
+    expect(bounded.length).toBeLessThanOrEqual(5);
+    const has = (kind: string, key_code: number) => bounded.some((e) => e.kind === kind && e.key_code === key_code);
+    expect(has("key_down", 40)).toBe(true);
+    expect(has("key_up", 40)).toBe(true);
+  });
+
   it("plans a 10-minute take instead of rejecting it", async () => {
     const interactions = tenMinutes();
     expect(interactions.length).toBeGreaterThan(MAX_PLANNER_INTERACTIONS);
