@@ -375,7 +375,7 @@ export interface TimedWord {
   separatorBefore?: string;
 }
 
-const SENTENCE_END = /[.!?…。！？]["'’”)\]}」』）]?$/;
+const SENTENCE_END = /[.!?…。！？।॥؟۔։።፧။។]["'’”)\]}」』）]?$/;
 /** Opening punctuation that begins a phrase rather than closing the previous one. */
 const OPENING_PUNCT = /^[(\[{“‘「『（¿¡]/u;
 
