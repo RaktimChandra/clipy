@@ -106,13 +106,30 @@ export interface TranscriptSearchMatch extends TranscriptMatchRange {
   startMs: number;
 }
 
-const COMBINING_MARKS = /\p{Mn}/gu;
+/**
+ * The marks search ignores: accents, and the nonspacing marks of Hebrew and
+ * Arabic (vowel points), as before.
+ * Every other nonspacing mark is part of its letter and must still match:
+ * the kana voicing marks (は is not ば), Thai tone marks (ขาว is not ข่าว),
+ * and Indic vowel signs and viramas (कल is not कुल). Hangul is recomposed
+ * after decomposition, so 하 does not match inside 한.
+ */
+const ACCENT_MARKS =
+  /[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F\u0591-\u05BD\u05BF\u05C1-\u05C2\u05C4-\u05C5\u05C7\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7-\u06E8\u06EA-\u06ED\u0898-\u089F\u08CA-\u08E1\u08E3-\u08FF\uFB1E]/gu;
+
+/** Case- and accent-folded form of `text`, recomposed so syllables stay whole. */
+function fold(text: string): string {
+  return text.normalize("NFD").replace(ACCENT_MARKS, "").normalize("NFC").toLowerCase();
+}
+
+const MARK = /\p{M}/u;
 
 /**
- * Folds a string to lowercase with diacritics stripped, while tracking the
+ * Folds a string to lowercase with accents stripped, while tracking the
  * original UTF-16 `[start, end)` span for each folded code unit so highlight
  * ranges map back onto the unmodified text (including decomposed accents and
- * surrogate pairs).
+ * surrogate pairs). A base character and the marks after it fold together,
+ * so decomposed and precomposed text fold alike (`は` + U+3099 is `ば`).
  */
 function foldWithMap(text: string): { folded: string; starts: number[]; ends: number[] } {
   let folded = "";
@@ -120,28 +137,31 @@ function foldWithMap(text: string): { folded: string; starts: number[]; ends: nu
   const ends: number[] = [];
 
   for (let offset = 0; offset < text.length; ) {
-    const codePoint = text.codePointAt(offset)!;
-    const width = codePoint > 0xffff ? 2 : 1;
-    const raw = text.slice(offset, offset + width);
-    const cleaned = raw.normalize("NFD").replace(COMBINING_MARKS, "").toLowerCase();
+    let end = offset + (text.codePointAt(offset)! > 0xffff ? 2 : 1);
+    while (end < text.length) {
+      const next = String.fromCodePoint(text.codePointAt(end)!);
+      if (!MARK.test(next)) break;
+      end += next.length;
+    }
+    const cleaned = fold(text.slice(offset, end));
 
     if (cleaned.length === 0) {
-      // A standalone combining mark extends the preceding base character's span.
+      // Only accents: they extend the preceding base character's span.
       if (ends.length > 0) {
         const prevEnd = ends[ends.length - 1];
         for (let i = ends.length - 1; i >= 0 && ends[i] === prevEnd; i--) {
-          ends[i] = offset + width;
+          ends[i] = end;
         }
       }
     } else {
       for (let i = 0; i < cleaned.length; i++) {
         folded += cleaned[i];
         starts.push(offset);
-        ends.push(offset + width);
+        ends.push(end);
       }
     }
 
-    offset += width;
+    offset = end;
   }
 
   return { folded, starts, ends };
@@ -158,7 +178,7 @@ export function findTranscriptTextMatches(
   const trimmed = query.trim();
   if (!trimmed || !text) return [];
 
-  const needle = trimmed.normalize("NFD").replace(COMBINING_MARKS, "").toLowerCase();
+  const needle = fold(trimmed);
   if (!needle) return [];
 
   const { folded, starts, ends } = foldWithMap(text);

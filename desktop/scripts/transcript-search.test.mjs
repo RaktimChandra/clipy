@@ -86,3 +86,20 @@ test("finds non-overlapping matches across multiple transcript lines in order", 
     ]
   );
 });
+
+test("keeps marks that are part of the letter outside Latin, Greek and Cyrillic", () => {
+  const slices = (text, query) =>
+    findTranscriptTextMatches(text, query).map((r) => text.slice(r.start, r.end));
+  // Kana voicing marks, Hangul syllables and Thai tone marks.
+  assert.deepEqual(slices("ばか と ぱん と はし", "は"), ["は"]);
+  assert.deepEqual(slices("한국어 하나", "하"), ["하"]);
+  assert.deepEqual(slices("ข่าว ขาว", "ขาว"), ["ขาว"]);
+  // Indic vowel signs and viramas.
+  assert.deepEqual(slices("कल कुल", "कल"), ["कल"]);
+  assert.deepEqual(slices("கன கன்", "கன்"), ["கன்"]);
+  // Decomposed text folds like precomposed text.
+  assert.deepEqual(slices("ぼん と ほん", "ぼん"), ["ぼん"]);
+  // Accents and Hebrew points are still ignored.
+  assert.deepEqual(slices("Café café CAFE", "cafe"), ["Café", "café", "CAFE"]);
+  assert.deepEqual(slices("שָׁלוֹם", "שלום"), ["שָׁלוֹם"]);
+});
