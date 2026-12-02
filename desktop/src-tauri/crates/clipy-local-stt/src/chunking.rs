@@ -205,7 +205,7 @@ pub fn merge_pieces(pieces: &[PieceResult]) -> Vec<Segment> {
             if centre < plan.keep_start_sec || centre >= plan.keep_end_sec {
                 continue;
             }
-            let text = s.text.trim();
+            let text = js_trim(&s.text);
             if !text.is_empty() {
                 kept.push((start, end, text.to_string()));
             }
@@ -357,8 +357,35 @@ const SENTENCE_ENDS: [char; 7] = [
 ];
 
 fn ends_sentence(s: &str) -> bool {
-    s.trim_end_matches(SENTENCE_CLOSERS)
+    // At most one closer, as the TS regex `[.!?…。！？]["'’”)\]}」』）]?$` allows.
+    s.strip_suffix(SENTENCE_CLOSERS)
+        .unwrap_or(s)
         .ends_with(SENTENCE_ENDS)
+}
+
+/// The `\s` class of JavaScript regular expressions, which `String.prototype.trim`
+/// also uses. Rust's `char::is_whitespace` differs: it includes U+0085 and
+/// leaves out U+FEFF.
+fn is_js_space(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0009}'..='\u{000D}'
+            | '\u{0020}'
+            | '\u{00A0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200A}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202F}'
+            | '\u{205F}'
+            | '\u{3000}'
+            | '\u{FEFF}'
+    )
+}
+
+/// `String.prototype.trim`.
+fn js_trim(s: &str) -> &str {
+    s.trim_matches(is_js_space)
 }
 
 fn tidy_punctuation(s: &str) -> String {
@@ -370,15 +397,15 @@ fn tidy_punctuation(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
     while i < chars.len() {
-        if chars[i].is_whitespace() {
+        if is_js_space(chars[i]) {
             let ws_end = (i..chars.len())
-                .find(|&j| !chars[j].is_whitespace())
+                .find(|&j| !is_js_space(chars[j]))
                 .unwrap_or(chars.len());
             let run_end = (ws_end..chars.len())
                 .find(|&j| !is_punct(chars[j]))
                 .unwrap_or(chars.len());
             let stands_alone =
-                run_end > ws_end && (run_end == chars.len() || chars[run_end].is_whitespace());
+                run_end > ws_end && (run_end == chars.len() || is_js_space(chars[run_end]));
             if !stands_alone {
                 out.extend(&chars[i..ws_end]);
             }
@@ -402,11 +429,11 @@ pub fn group_words_into_segments(words: &[TimedWord], joiner: &str) -> Vec<Relat
         }
         let joined = cur
             .iter()
-            .map(|w| w.text.trim())
+            .map(|w| js_trim(&w.text))
             .filter(|t| !t.is_empty())
             .collect::<Vec<_>>()
             .join(joiner);
-        let text = tidy_punctuation(&joined).trim().to_string();
+        let text = js_trim(&tidy_punctuation(&joined)).to_string();
         if !text.is_empty() {
             let first = cur[0];
             let last = cur[cur.len() - 1];
@@ -419,7 +446,7 @@ pub fn group_words_into_segments(words: &[TimedWord], joiner: &str) -> Vec<Relat
         cur.clear();
     };
     for w in words {
-        if w.text.trim().is_empty() {
+        if js_trim(&w.text).is_empty() {
             continue;
         }
         if let Some(last) = cur.last() {
@@ -428,7 +455,7 @@ pub fn group_words_into_segments(words: &[TimedWord], joiner: &str) -> Vec<Relat
             }
         }
         cur.push(w);
-        if ends_sentence(w.text.trim()) && w.end - cur[0].start >= 3.0 {
+        if ends_sentence(js_trim(&w.text)) && w.end - cur[0].start >= 3.0 {
             flush(&mut cur, &mut segs);
         }
     }
@@ -445,6 +472,61 @@ mod tests {
             start_sec: a,
             end_sec: b,
         }
+    }
+
+    fn tw(start: f64, end: f64, text: &str) -> TimedWord {
+        TimedWord {
+            start,
+            end,
+            text: text.into(),
+        }
+    }
+
+    fn texts(words: &[TimedWord]) -> Vec<String> {
+        group_words_into_segments(words, " ")
+            .into_iter()
+            .map(|s| s.text)
+            .collect()
+    }
+
+    // Each expectation is what `groupWordsIntoSegments` in chunking.ts returns.
+
+    #[test]
+    fn a_sentence_end_takes_at_most_one_closer_like_the_ts_grouper() {
+        let words = [
+            tw(0.0, 1.0, "He"),
+            tw(1.0, 2.0, "said"),
+            tw(2.0, 3.5, "(\"stop.\")"),
+            tw(3.6, 4.0, "Then"),
+        ];
+        assert_eq!(texts(&words), ["He said (\"stop.\") Then"]);
+        let one = [
+            tw(0.0, 1.0, "He"),
+            tw(1.0, 2.0, "said"),
+            tw(2.0, 3.5, "\"stop.\""),
+            tw(3.6, 4.0, "Then"),
+        ];
+        assert_eq!(texts(&one), ["He said \"stop.\"", "Then"]);
+    }
+
+    #[test]
+    fn a_byte_order_mark_is_whitespace_like_in_javascript() {
+        let words = [
+            tw(0.0, 1.0, "Hi"),
+            tw(1.0, 1.2, "\u{FEFF}"),
+            tw(1.3, 2.0, "there"),
+        ];
+        assert_eq!(texts(&words), ["Hi there"]);
+    }
+
+    #[test]
+    fn next_line_is_not_whitespace_like_in_javascript() {
+        let words = [
+            tw(0.0, 1.0, "Yes"),
+            tw(1.0, 1.2, "\u{85},"),
+            tw(1.3, 2.0, "ok"),
+        ];
+        assert_eq!(texts(&words), ["Yes \u{85}, ok"]);
     }
 
     const PARAKEET: ChunkPlanOptions = ChunkPlanOptions {
