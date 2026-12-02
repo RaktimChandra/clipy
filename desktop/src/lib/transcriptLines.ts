@@ -33,7 +33,7 @@ const NO_SPACE_SCRIPT =
 
 /** Punctuation the recognizer emits as its own token; it takes no space. */
 const CLINGS_LEFT = /^[,.!?;:…%)\]}'’”]/;
-const SENTENCE_END = /[.!?…。！？]["'’”)\]}」』）]?$/;
+const SENTENCE_END = /[.!?…。！？।॥؟۔։።፧။។]["'’”)\]}」』）]?$/;
 
 function join(line: string, token: string): string {
   if (CLINGS_LEFT.test(token)) return `${line}${token}`;

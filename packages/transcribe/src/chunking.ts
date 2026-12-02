@@ -352,7 +352,7 @@ export interface TimedWord {
   separatorBefore?: string;
 }
 
-const SENTENCE_END = /[.!?…。！？]["'’”)\]}」』）]?$/;
+const SENTENCE_END = /[.!?…。！？।॥؟۔։።፧။។]["'’”)\]}」』）]?$/;
 
 // Providers use both ISO 639-1 and 639-3, sometimes with a region or script subtag.
 const UNSPACED_LANGUAGE = /^(?:ja|jpn|zh|zho|chi|cmn|yue|th|tha|lo|lao|km|khm|my|mya|bur)(?:[-_]|$)/i;
