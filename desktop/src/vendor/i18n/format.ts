@@ -82,9 +82,11 @@ export function formatCompactNumber(locale: Locale, value: number): string {
 /** Bytes as KB/MB/GB with the locale's digits: `formatBytes('en', 1536)` → `1.5 KB`. */
 export function formatBytes(locale: Locale, bytes: number): string {
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const;
+  const digits = (value: number, unit: number) => (value < 10 && unit > 0 ? 1 : 0);
   let value = Math.max(0, bytes);
   let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
+  // Pick the unit after rounding, so 1 048 575 bytes is 1 MB, not 1,024 kB.
+  while (unit < units.length - 1 && Number(value.toFixed(digits(value, unit))) >= 1024) {
     value /= 1024;
     unit += 1;
   }
@@ -92,7 +94,7 @@ export function formatBytes(locale: Locale, bytes: number): string {
     style: 'unit',
     unit: units[unit],
     unitDisplay: 'short',
-    maximumFractionDigits: value < 10 && unit > 0 ? 1 : 0,
+    maximumFractionDigits: digits(value, unit),
   }).format(value);
 }
 

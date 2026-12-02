@@ -4083,7 +4083,8 @@ fn ensure_recording_disk_space(dir: &std::path::Path) -> Result<()> {
 fn format_bytes(bytes: u64) -> String {
     const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
     const MIB: f64 = 1024.0 * 1024.0;
-    if bytes >= 1024 * 1024 * 1024 {
+    // Pick the unit after rounding: 1 GiB less a few MB is "1.0 GB", not "1024 MB".
+    if (bytes as f64 / MIB).round() >= 1024.0 {
         format!("{:.1} GB", bytes as f64 / GIB)
     } else {
         format!("{:.0} MB", bytes as f64 / MIB)

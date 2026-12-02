@@ -71,8 +71,11 @@ describe("formatBytes", () => {
     expect(formatBytes(0)).toBe("0 KB");
   });
 
-  it("formats 999999 as 1000 KB", () => {
-    expect(formatBytes(999999)).toBe("1000 KB");
+  it("moves up a unit when rounding reaches 1000", () => {
+    expect(formatBytes(999999)).toBe("1 MB");
+    expect(formatBytes(999_600_000)).toBe("1.0 GB");
+    expect(formatBytes(999_400)).toBe("999 KB");
+    expect(formatBytes(999_400_000)).toBe("999 MB");
   });
 
   it("formats 161000000 as 161 MB", () => {

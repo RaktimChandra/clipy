@@ -33,8 +33,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 type LocalT = ReturnType<typeof useTranslations<"desktop.local">>;
 
 export function formatBytes(t: LocalT, bytes: number): string {
-  if (bytes >= 1e9) return t("size.gb", { size: (bytes / 1e9).toFixed(1) });
-  if (bytes >= 1e6) return t("size.mb", { size: Math.round(bytes / 1e6) });
+  // Pick the unit after rounding: 999.6 MB is "1.0 GB", not "1000 MB".
+  if (Math.round(bytes / 1e6) >= 1000) return t("size.gb", { size: (bytes / 1e9).toFixed(1) });
+  if (Math.round(bytes / 1e3) >= 1000) return t("size.mb", { size: Math.round(bytes / 1e6) });
   return t("size.kb", { size: Math.max(1, Math.round(bytes / 1e3)) });
 }
 

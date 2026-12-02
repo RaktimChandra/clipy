@@ -20,6 +20,7 @@ import {
 import { Icon, type IconName } from "../components/recorder/ui";
 import { clipDetail, clipFirstLine, clipKind, clipKindLabel, clipSwatch, type ClipKind } from "../lib/clipKind";
 import { formatHotkey } from "../lib/hotkey";
+import { formatClipBytes } from "../lib/byteSize";
 import { useDesktopT, type DesktopT } from "../lib/messages";
 import { deviceName, isMacOS } from "../lib/platform";
 import { followSystemLook } from "../lib/recorderLook";
@@ -140,11 +141,6 @@ function useFullImage(id: number, hash: string): string | null {
   return full?.hash === hash ? full.url : thumbnail;
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 const KIND_ICON: Record<Exclude<ClipKind, "image" | "color">, IconName> = {
   link: "link",
@@ -298,7 +294,7 @@ function ClipPreview({
         </p>
         <p className="truncate text-[12px] text-ink-muted">
           <span className="clip-kind-label mr-1.5 font-bold">{clipKindLabel(kind, t)}</span>
-          {entry.image ? formatBytes(entry.image.bytes) : clipDetail(entry, t)} · {t("clipboard.copiedAgo", ago(entry.copiedAt))}
+          {entry.image ? formatClipBytes(entry.image.bytes) : clipDetail(entry, t)} · {t("clipboard.copiedAgo", ago(entry.copiedAt))}
           {entry.favorite ? ` · ${t("clipboard.preview.favorite")}` : ""}
         </p>
         {entry.image && entry.text.trim() && (

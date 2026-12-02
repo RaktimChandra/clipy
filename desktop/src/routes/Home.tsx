@@ -143,6 +143,7 @@ import { AccountMenu } from "../components/recorder/AccountMenu";
 import { isWindowOnlyCapture, windowOnlyCameraNote, windowSourceHint, windowSourceNote } from "../lib/windowCapture";
 import { useDesktopT, type DesktopT } from "../lib/messages";
 import { Icon, Menu, OnOffPill, PrimaryButton, Row, ScreenHeader, type MenuItem, SectionTitle } from "../components/recorder/ui";
+import { formatRecordingBytes } from "../lib/byteSize";
 import { APP_NAME, LOCAL_EDITION, LOCAL_PROJECT_URL } from "../lib/edition";
 import { LocalDestination } from "../edition-local/LocalDestination";
 
@@ -403,17 +404,7 @@ function formatElapsed(ms: number | null): string {
   return `${m}:${s}`;
 }
 
-function formatBytes(bytes: number | null): string {
-  if (bytes === null || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB"];
-  let i = 0;
-  let v = bytes;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i += 1;
-  }
-  return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
+const formatBytes = formatRecordingBytes;
 
 
 function formatRecoveryAge(updatedAtMs: number, t: DesktopT): string {
