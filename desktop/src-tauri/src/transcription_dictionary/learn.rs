@@ -160,9 +160,9 @@ struct Token<'a> {
 }
 
 fn token(raw: &str) -> Token<'_> {
-    let start = raw.find(|c: char| c.is_alphanumeric()).unwrap_or(raw.len());
+    let start = raw.find(rules::is_word_char).unwrap_or(raw.len());
     let end = raw
-        .rfind(|c: char| c.is_alphanumeric())
+        .rfind(rules::is_word_char)
         .map(|i| i + raw[i..].chars().next().map_or(1, char::len_utf8))
         .unwrap_or(start)
         .max(start);
@@ -223,7 +223,7 @@ fn levenshtein(a: &[char], b: &[char]) -> usize {
 fn similarity(a: &str, b: &str) -> f64 {
     let squash = |s: &str| -> Vec<char> {
         s.chars()
-            .filter(|c| c.is_alphanumeric())
+            .filter(|&c| rules::is_word_char(c))
             .flat_map(char::to_lowercase)
             .collect()
     };
@@ -763,6 +763,15 @@ mod tests {
         assert!(correction_pairs("push it to GitHub today", "push it to github today").is_empty());
     }
 
+    #[test]
+    fn a_fix_to_a_word_ending_in_a_mark_keeps_the_mark() {
+        // "முருகன்" ends in the pulli U+0BCD; learning "முருகன" without it
+        // would save a misspelling.
+        assert_eq!(
+            correction_pairs("என் பெயர் முருகண் தான்", "என் பெயர் முருகன் தான்"),
+            vec![pair("முருகண்", "முருகன்")]
+        );
+    }
     #[test]
     fn rewrites_additions_and_deletions_are_ignored() {
         // Four words replaced by three different ones.

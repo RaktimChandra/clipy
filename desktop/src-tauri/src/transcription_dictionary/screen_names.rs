@@ -77,7 +77,7 @@ fn is_common(word_lower: &str) -> bool {
 fn tidy(raw: &str) -> String {
     let words: Vec<&str> = raw.split_whitespace().collect();
     let joined = words.join(" ");
-    let trimmed = joined.trim_matches(|c: char| !c.is_alphanumeric());
+    let trimmed = joined.trim_matches(|c: char| !rules::is_word_char(c));
     let mut out = trimmed.to_string();
     for suffix in ["'s", "’s", "'S", "’S"] {
         if out.chars().count() > suffix.chars().count() + 1 && out.ends_with(suffix) {
@@ -153,7 +153,7 @@ fn saved_words(saved: &[Entry]) -> Vec<String> {
         .flat_map(|entry| std::iter::once(&entry.word).chain(entry.sounds_like.iter()))
         .flat_map(|value| value.split_whitespace())
         .map(|word| {
-            word.trim_matches(|c: char| !c.is_alphanumeric())
+            word.trim_matches(|c: char| !rules::is_word_char(c))
                 .to_lowercase()
         })
         .filter(|word| !word.is_empty())
@@ -171,7 +171,7 @@ fn clear_of_saved<'a>(saved: &[Entry], screen: &'a [String]) -> Vec<&'a String> 
             !name
                 .split_whitespace()
                 .map(|w| {
-                    w.trim_matches(|c: char| !c.is_alphanumeric())
+                    w.trim_matches(|c: char| !rules::is_word_char(c))
                         .to_lowercase()
                 })
                 .any(|w| taken.contains(&w))
@@ -242,6 +242,9 @@ mod tests {
         assert_eq!(accept("Ångström").as_deref(), Some("Ångström"));
         // Scripts without case pass the capital check.
         assert_eq!(accept("東京").as_deref(), Some("東京"));
+        // A trailing mark is part of the name, not punctuation to strip.
+        assert_eq!(accept("முருகன்").as_deref(), Some("முருகன்"));
+        assert_eq!(accept("“ശ്രീറാം”,").as_deref(), Some("ശ്രീറാം"));
     }
 
     #[test]
