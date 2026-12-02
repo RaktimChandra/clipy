@@ -25,7 +25,7 @@ if (typeof moduleApi.registerHooks === "function") {
   moduleApi.register(`data:text/javascript,${encodeURIComponent(stubLoader)}`);
 }
 
-const { clipKind, clipSwatch } = await import("../src/lib/clipKind.ts");
+const { clipDetail, clipKind, clipSwatch } = await import("../src/lib/clipKind.ts");
 
 const entry = (text) => ({ text, image: null });
 
@@ -120,4 +120,15 @@ test("invalid CSS color strings return text and null swatch", () => {
   }
   assert.equal(clipKind(entry("rgb()")), "code");
   assert.equal(clipSwatch(entry("rgb()")), null);
+});
+
+test("counts what a reader sees as one character once", () => {
+  const count = (text) => clipDetail(entry(text), (_key, values) => values.count);
+  assert.equal(count("hello"), 5);
+  // An emoji with a skin tone, and a family joined by zero-width joiners.
+  assert.equal(count("👍🏽"), 1);
+  assert.equal(count("👨‍👩‍👧"), 1);
+  // A letter with its vowel sign or a decomposed accent.
+  assert.equal(count("कि"), 1);
+  assert.equal(count("café"), 4);
 });

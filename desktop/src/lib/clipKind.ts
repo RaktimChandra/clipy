@@ -130,8 +130,20 @@ export function clipDetail(entry: Pick<ClipEntryDto, "text" | "image">, t: Deskt
   // Counts as strings, so a long item reads "1234 characters", not "1,234".
   const lines = text.split("\n").length;
   if (lines > 1) return t("clipboard.lines", { lines: String(lines) });
-  const chars = [...text].length;
+  const chars = characterCount(text);
   return t("clipboard.characters", { count: chars, chars: String(chars) });
+}
+
+const GRAPHEMES = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+
+/**
+ * User-perceived characters (grapheme clusters): an emoji with a skin tone or a
+ * family joined by ZWJ is one character, and so is a letter with its vowel sign
+ * or accent (कि, é written as e + U+0301). Code points where Intl.Segmenter is
+ * missing.
+ */
+function characterCount(text: string): number {
+  return GRAPHEMES ? Array.from(GRAPHEMES.segment(text)).length : [...text].length;
 }
 
 /** The first non-empty line, which is what a row shows. */
