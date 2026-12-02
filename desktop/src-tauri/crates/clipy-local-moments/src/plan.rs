@@ -130,7 +130,7 @@ pub(crate) fn project(input: &Input, evidence: &Evidence, cues: &[Cue]) -> Vec<M
             Moment {
                 timestamp_ms: clamp(m.t_ms),
                 frame_at_ms: clamp(m.frame_at_ms),
-                reason: js::slice_utf16(&m.caption, 1000),
+                reason: js::cut_text(&m.caption, 1000),
                 source: match m.source {
                     FusedSource::Deixis => MomentSource::Spoken,
                     FusedSource::Fused => MomentSource::Fused,

@@ -69,7 +69,7 @@ export function withClickedLabel(caption: string, label: string | null, selector
     const target = clickTargetPhrase(label, selector, MAX_CAPTION_CHARS - caption.length - ', clicked '.length);
     if (!target)
         return caption;
-    return `${caption}, clicked ${target}`.slice(0, MAX_CAPTION_CHARS);
+    return cutText(`${caption}, clicked ${target}`, MAX_CAPTION_CHARS);
 }
 export function assignClicks(deixis: readonly PlannedMoment[], clicks: readonly ClickCluster[]): Map<number, ClickCluster> {
     const pairs: Array<{
@@ -197,10 +197,25 @@ export function groupDrawAnnotations(strokes: readonly DrawStroke[]): DrawAnnota
         ];
     });
 }
+const CUT_MARK = /^[\p{M}\u200C\u200D]/u;
+const CUT_VIRAMA = /[\u094D\u09CD\u0A4D\u0ACD\u0B4D\u0BCD\u0C4D\u0CCD\u0D4D\u0DCA\u1039\u103A\u17D2]/;
+export function cutText(text: string, n: number): string {
+    if (text.length <= n)
+        return text;
+    let i = n;
+    while (i > 0) {
+        const unit = text.charCodeAt(i);
+        if ((unit >= 0xdc00 && unit <= 0xdfff) || CUT_MARK.test(text.slice(i, i + 2)) || CUT_VIRAMA.test(text[i - 1]))
+            i--;
+        else
+            break;
+    }
+    return text.slice(0, i);
+}
 function describeAnnotation(strokes: readonly DrawStroke[]): string {
     const text = strokes.find((s) => s.kind === 'text' && s.text?.trim())?.text?.trim();
     if (text)
-        return `Writes '${text.slice(0, 40)}' here`;
+        return `Writes '${cutText(text, 40)}' here`;
     const step = strokes.find((s) => s.kind === 'step');
     if (step && typeof step.value === 'number')
         return `Marks step ${step.value} here`;
@@ -223,7 +238,7 @@ export function narrationAround(segments: readonly {
 }
 function sayingSuffix(narration: string): string {
     return narration
-        ? `, while saying: "${narration.slice(0, 110)}${narration.length > 110 ? '…' : ''}"`
+        ? `, while saying: "${cutText(narration, 110)}${narration.length > 110 ? '…' : ''}"`
         : ' (no narration at this moment)';
 }
 function flareFrameMs(flare: FlareSpan, durationMs: number): number {
@@ -392,7 +407,7 @@ export function fuseMoments(input: FuseInput): FusedMoment[] {
         moments.push({
             tMs: Math.round(flare.startMs),
             source: 'flare',
-            caption: `Highlights this spot with Flare for ${seconds}s${saying}`.slice(0, 220),
+            caption: cutText(`Highlights this spot with Flare for ${seconds}s${saying}`, 220),
             frameUrl: null,
             cropUrl: null,
             x: norm.x,
@@ -412,7 +427,7 @@ export function fuseMoments(input: FuseInput): FusedMoment[] {
         moments.push({
             tMs: annotation.startMs,
             source: 'draw',
-            caption: `${describeAnnotation(annotation.strokes)}${saying}`.slice(0, 220),
+            caption: cutText(`${describeAnnotation(annotation.strokes)}${saying}`, 220),
             frameUrl: null,
             cropUrl: null,
             x: annotation.x,
@@ -466,7 +481,7 @@ export function fuseMoments(input: FuseInput): FusedMoment[] {
         moments.push({
             tMs: dwell.startMs,
             source: 'hover',
-            caption: `Rests the pointer here for ${seconds}s${saying}`.slice(0, 220),
+            caption: cutText(`Rests the pointer here for ${seconds}s${saying}`, 220),
             frameUrl: null,
             cropUrl: null,
             x: norm.x,
