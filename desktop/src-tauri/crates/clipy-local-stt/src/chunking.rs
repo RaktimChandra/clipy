@@ -238,12 +238,21 @@ pub const SEGMENT_MAX_SEC: f64 = 18.0;
 /// The recognizer reports when a token starts; a word ends a short tail after its last token.
 const TOKEN_TAIL_SEC: f64 = 0.4;
 
+/// `/[\p{L}\p{N}]/u.test(s)`. Not `char::is_alphanumeric`: that also counts
+/// combining marks such as the Devanagari vowel sign in "कि", which would let
+/// a lone vowel-sign token start a segment and split the syllable.
 fn has_letter_or_digit(s: &str) -> bool {
-    s.chars().any(char::is_alphanumeric)
+    static LETTER_OR_DIGIT: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"[\p{L}\p{N}]").expect("valid pattern"));
+    LETTER_OR_DIGIT.is_match(s)
 }
 
+/// `s.replace(/\s+/g, " ").trim()`.
 fn collapse_ws(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
+    s.split(is_js_space)
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Group sub-word tokens (with their start times) into segments, the way the
@@ -254,7 +263,13 @@ fn collapse_ws(s: &str) -> String {
 pub fn group_tokens_into_segments(tokens: &[String], timestamps: &[f64]) -> Vec<RelativeSegment> {
     let mut segs: Vec<RelativeSegment> = Vec::new();
     let mut cur: Vec<&str> = Vec::new();
-    let mut seg_start = timestamps.first().copied().unwrap_or(0.0);
+    // As `finiteOr(timestamps[0], 0)` in chunking.ts: a NaN here would make
+    // every pause test below false and the start of the first segment NaN.
+    let mut seg_start = timestamps
+        .first()
+        .copied()
+        .filter(|t| t.is_finite())
+        .unwrap_or(0.0);
     let mut prev = seg_start;
     let flush =
         |cur: &mut Vec<&str>, segs: &mut Vec<RelativeSegment>, seg_start: f64, prev: f64| {
@@ -269,6 +284,10 @@ pub fn group_tokens_into_segments(tokens: &[String], timestamps: &[f64]) -> Vec<
             cur.clear();
         };
     for (i, token) in tokens.iter().enumerate() {
+        // A blank token never opens a segment (`if (cur.length === 0 && !token.trim()) continue`).
+        if cur.is_empty() && js_trim(token).is_empty() {
+            continue;
+        }
         let t = timestamps
             .get(i)
             .copied()
@@ -278,7 +297,7 @@ pub fn group_tokens_into_segments(tokens: &[String], timestamps: &[f64]) -> Vec<
             cur.push(token);
             continue;
         }
-        let starts_word = token.chars().next().is_some_and(char::is_whitespace);
+        let starts_word = token.chars().next().is_some_and(is_js_space);
         if !cur.is_empty()
             && (t - prev > SEGMENT_GAP_SEC || (starts_word && t - seg_start > SEGMENT_MAX_SEC))
         {
@@ -527,6 +546,38 @@ mod tests {
             tw(1.3, 2.0, "ok"),
         ];
         assert_eq!(texts(&words), ["Yes \u{85}, ok"]);
+    }
+
+    fn tokens(toks: &[&str], ts: &[f64]) -> Vec<(String, f64)> {
+        let toks: Vec<String> = toks.iter().map(|t| t.to_string()).collect();
+        group_tokens_into_segments(&toks, ts)
+            .into_iter()
+            .map(|s| (s.text, s.start))
+            .collect()
+    }
+
+    #[test]
+    fn a_blank_token_never_opens_a_segment_like_the_ts_grouper() {
+        // TS: [", the," at 7.6]. Opening on the blank made "," its own segment at 0.8.
+        let got = tokens(&[" ", ",", " the", ","], &[0.8, 7.6, 7.9, 9.2]);
+        assert_eq!(got, [(", the,".to_string(), 7.6)]);
+    }
+
+    #[test]
+    fn a_missing_first_timestamp_counts_from_zero_like_the_ts_grouper() {
+        // TS: [".," at 0, "re" at 2.97]. A NaN start disabled the pause test.
+        let got = tokens(&[".", ",", "re"], &[f64::NAN, 2.26, 2.97]);
+        assert_eq!(got, [(".,".to_string(), 0.0), ("re".to_string(), 2.97)]);
+    }
+
+    #[test]
+    fn a_vowel_sign_after_a_pause_stays_with_its_consonant() {
+        // TS: ["कि", "स"]. `is_alphanumeric` counts the vowel sign as a letter.
+        let got = tokens(&[" क", "ि", " स"], &[0.0, 1.5, 1.6]);
+        assert_eq!(
+            got.iter().map(|g| g.0.as_str()).collect::<Vec<_>>(),
+            ["कि", "स"]
+        );
     }
 
     const PARAKEET: ChunkPlanOptions = ChunkPlanOptions {

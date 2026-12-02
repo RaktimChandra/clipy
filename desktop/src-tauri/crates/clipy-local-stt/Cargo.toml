@@ -50,6 +50,10 @@ tar = "0.4"
 dirs = "6"
 thiserror = "2"
 base64 = "0.22"
+# `\p{L}` and `\p{N}`, to match the TypeScript grouper's /[\p{L}\p{N}]/u exactly:
+# std has no general-category test, and `char::is_alphanumeric` also counts
+# combining vowel signs (Devanagari, Bengali, Tamil...). Already in the app.
+regex = { version = "1", default-features = false, features = ["std", "unicode-gencat"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
